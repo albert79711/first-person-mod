@@ -1,0 +1,907 @@
+﻿[
+    {
+        "ord":  2,
+        "name":  null,
+        "fwd":  null
+    },
+    {
+        "ord":  3,
+        "name":  "mciExecute",
+        "fwd":  null
+    },
+    {
+        "ord":  4,
+        "name":  "CloseDriver",
+        "fwd":  null
+    },
+    {
+        "ord":  5,
+        "name":  "DefDriverProc",
+        "fwd":  null
+    },
+    {
+        "ord":  6,
+        "name":  "DriverCallback",
+        "fwd":  null
+    },
+    {
+        "ord":  7,
+        "name":  "DrvGetModuleHandle",
+        "fwd":  null
+    },
+    {
+        "ord":  8,
+        "name":  "GetDriverModuleHandle",
+        "fwd":  null
+    },
+    {
+        "ord":  9,
+        "name":  "OpenDriver",
+        "fwd":  null
+    },
+    {
+        "ord":  10,
+        "name":  "PlaySound",
+        "fwd":  null
+    },
+    {
+        "ord":  11,
+        "name":  "PlaySoundA",
+        "fwd":  null
+    },
+    {
+        "ord":  12,
+        "name":  "PlaySoundW",
+        "fwd":  null
+    },
+    {
+        "ord":  13,
+        "name":  "SendDriverMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  14,
+        "name":  "WOWAppExit",
+        "fwd":  null
+    },
+    {
+        "ord":  15,
+        "name":  "auxGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  16,
+        "name":  "auxGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  17,
+        "name":  "auxGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  18,
+        "name":  "auxGetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  19,
+        "name":  "auxOutMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  20,
+        "name":  "auxSetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  21,
+        "name":  "joyConfigChanged",
+        "fwd":  null
+    },
+    {
+        "ord":  22,
+        "name":  "joyGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  23,
+        "name":  "joyGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  24,
+        "name":  "joyGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  25,
+        "name":  "joyGetPos",
+        "fwd":  null
+    },
+    {
+        "ord":  26,
+        "name":  "joyGetPosEx",
+        "fwd":  null
+    },
+    {
+        "ord":  27,
+        "name":  "joyGetThreshold",
+        "fwd":  null
+    },
+    {
+        "ord":  28,
+        "name":  "joyReleaseCapture",
+        "fwd":  null
+    },
+    {
+        "ord":  29,
+        "name":  "joySetCapture",
+        "fwd":  null
+    },
+    {
+        "ord":  30,
+        "name":  "joySetThreshold",
+        "fwd":  null
+    },
+    {
+        "ord":  31,
+        "name":  "mciDriverNotify",
+        "fwd":  null
+    },
+    {
+        "ord":  32,
+        "name":  "mciDriverYield",
+        "fwd":  null
+    },
+    {
+        "ord":  33,
+        "name":  "mciFreeCommandResource",
+        "fwd":  null
+    },
+    {
+        "ord":  34,
+        "name":  "mciGetCreatorTask",
+        "fwd":  null
+    },
+    {
+        "ord":  35,
+        "name":  "mciGetDeviceIDA",
+        "fwd":  null
+    },
+    {
+        "ord":  36,
+        "name":  "mciGetDeviceIDFromElementIDA",
+        "fwd":  null
+    },
+    {
+        "ord":  37,
+        "name":  "mciGetDeviceIDFromElementIDW",
+        "fwd":  null
+    },
+    {
+        "ord":  38,
+        "name":  "mciGetDeviceIDW",
+        "fwd":  null
+    },
+    {
+        "ord":  39,
+        "name":  "mciGetDriverData",
+        "fwd":  null
+    },
+    {
+        "ord":  40,
+        "name":  "mciGetErrorStringA",
+        "fwd":  null
+    },
+    {
+        "ord":  41,
+        "name":  "mciGetErrorStringW",
+        "fwd":  null
+    },
+    {
+        "ord":  42,
+        "name":  "mciGetYieldProc",
+        "fwd":  null
+    },
+    {
+        "ord":  43,
+        "name":  "mciLoadCommandResource",
+        "fwd":  null
+    },
+    {
+        "ord":  44,
+        "name":  "mciSendCommandA",
+        "fwd":  null
+    },
+    {
+        "ord":  45,
+        "name":  "mciSendCommandW",
+        "fwd":  null
+    },
+    {
+        "ord":  46,
+        "name":  "mciSendStringA",
+        "fwd":  null
+    },
+    {
+        "ord":  47,
+        "name":  "mciSendStringW",
+        "fwd":  null
+    },
+    {
+        "ord":  48,
+        "name":  "mciSetDriverData",
+        "fwd":  null
+    },
+    {
+        "ord":  49,
+        "name":  "mciSetYieldProc",
+        "fwd":  null
+    },
+    {
+        "ord":  50,
+        "name":  "midiConnect",
+        "fwd":  null
+    },
+    {
+        "ord":  51,
+        "name":  "midiDisconnect",
+        "fwd":  null
+    },
+    {
+        "ord":  52,
+        "name":  "midiInAddBuffer",
+        "fwd":  null
+    },
+    {
+        "ord":  53,
+        "name":  "midiInClose",
+        "fwd":  null
+    },
+    {
+        "ord":  54,
+        "name":  "midiInGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  55,
+        "name":  "midiInGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  56,
+        "name":  "midiInGetErrorTextA",
+        "fwd":  null
+    },
+    {
+        "ord":  57,
+        "name":  "midiInGetErrorTextW",
+        "fwd":  null
+    },
+    {
+        "ord":  58,
+        "name":  "midiInGetID",
+        "fwd":  null
+    },
+    {
+        "ord":  59,
+        "name":  "midiInGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  60,
+        "name":  "midiInMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  61,
+        "name":  "midiInOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  62,
+        "name":  "midiInPrepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  63,
+        "name":  "midiInReset",
+        "fwd":  null
+    },
+    {
+        "ord":  64,
+        "name":  "midiInStart",
+        "fwd":  null
+    },
+    {
+        "ord":  65,
+        "name":  "midiInStop",
+        "fwd":  null
+    },
+    {
+        "ord":  66,
+        "name":  "midiInUnprepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  67,
+        "name":  "midiOutCacheDrumPatches",
+        "fwd":  null
+    },
+    {
+        "ord":  68,
+        "name":  "midiOutCachePatches",
+        "fwd":  null
+    },
+    {
+        "ord":  69,
+        "name":  "midiOutClose",
+        "fwd":  null
+    },
+    {
+        "ord":  70,
+        "name":  "midiOutGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  71,
+        "name":  "midiOutGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  72,
+        "name":  "midiOutGetErrorTextA",
+        "fwd":  null
+    },
+    {
+        "ord":  73,
+        "name":  "midiOutGetErrorTextW",
+        "fwd":  null
+    },
+    {
+        "ord":  74,
+        "name":  "midiOutGetID",
+        "fwd":  null
+    },
+    {
+        "ord":  75,
+        "name":  "midiOutGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  76,
+        "name":  "midiOutGetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  77,
+        "name":  "midiOutLongMsg",
+        "fwd":  null
+    },
+    {
+        "ord":  78,
+        "name":  "midiOutMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  79,
+        "name":  "midiOutOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  80,
+        "name":  "midiOutPrepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  81,
+        "name":  "midiOutReset",
+        "fwd":  null
+    },
+    {
+        "ord":  82,
+        "name":  "midiOutSetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  83,
+        "name":  "midiOutShortMsg",
+        "fwd":  null
+    },
+    {
+        "ord":  84,
+        "name":  "midiOutUnprepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  85,
+        "name":  "midiStreamClose",
+        "fwd":  null
+    },
+    {
+        "ord":  86,
+        "name":  "midiStreamOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  87,
+        "name":  "midiStreamOut",
+        "fwd":  null
+    },
+    {
+        "ord":  88,
+        "name":  "midiStreamPause",
+        "fwd":  null
+    },
+    {
+        "ord":  89,
+        "name":  "midiStreamPosition",
+        "fwd":  null
+    },
+    {
+        "ord":  90,
+        "name":  "midiStreamProperty",
+        "fwd":  null
+    },
+    {
+        "ord":  91,
+        "name":  "midiStreamRestart",
+        "fwd":  null
+    },
+    {
+        "ord":  92,
+        "name":  "midiStreamStop",
+        "fwd":  null
+    },
+    {
+        "ord":  93,
+        "name":  "mixerClose",
+        "fwd":  null
+    },
+    {
+        "ord":  94,
+        "name":  "mixerGetControlDetailsA",
+        "fwd":  null
+    },
+    {
+        "ord":  95,
+        "name":  "mixerGetControlDetailsW",
+        "fwd":  null
+    },
+    {
+        "ord":  96,
+        "name":  "mixerGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  97,
+        "name":  "mixerGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  98,
+        "name":  "mixerGetID",
+        "fwd":  null
+    },
+    {
+        "ord":  99,
+        "name":  "mixerGetLineControlsA",
+        "fwd":  null
+    },
+    {
+        "ord":  100,
+        "name":  "mixerGetLineControlsW",
+        "fwd":  null
+    },
+    {
+        "ord":  101,
+        "name":  "mixerGetLineInfoA",
+        "fwd":  null
+    },
+    {
+        "ord":  102,
+        "name":  "mixerGetLineInfoW",
+        "fwd":  null
+    },
+    {
+        "ord":  103,
+        "name":  "mixerGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  104,
+        "name":  "mixerMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  105,
+        "name":  "mixerOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  106,
+        "name":  "mixerSetControlDetails",
+        "fwd":  null
+    },
+    {
+        "ord":  107,
+        "name":  "mmDrvInstall",
+        "fwd":  null
+    },
+    {
+        "ord":  108,
+        "name":  "mmGetCurrentTask",
+        "fwd":  null
+    },
+    {
+        "ord":  109,
+        "name":  "mmTaskBlock",
+        "fwd":  null
+    },
+    {
+        "ord":  110,
+        "name":  "mmTaskCreate",
+        "fwd":  null
+    },
+    {
+        "ord":  111,
+        "name":  "mmTaskSignal",
+        "fwd":  null
+    },
+    {
+        "ord":  112,
+        "name":  "mmTaskYield",
+        "fwd":  null
+    },
+    {
+        "ord":  113,
+        "name":  "mmioAdvance",
+        "fwd":  null
+    },
+    {
+        "ord":  114,
+        "name":  "mmioAscend",
+        "fwd":  null
+    },
+    {
+        "ord":  115,
+        "name":  "mmioClose",
+        "fwd":  null
+    },
+    {
+        "ord":  116,
+        "name":  "mmioCreateChunk",
+        "fwd":  null
+    },
+    {
+        "ord":  117,
+        "name":  "mmioDescend",
+        "fwd":  null
+    },
+    {
+        "ord":  118,
+        "name":  "mmioFlush",
+        "fwd":  null
+    },
+    {
+        "ord":  119,
+        "name":  "mmioGetInfo",
+        "fwd":  null
+    },
+    {
+        "ord":  120,
+        "name":  "mmioInstallIOProcA",
+        "fwd":  null
+    },
+    {
+        "ord":  121,
+        "name":  "mmioInstallIOProcW",
+        "fwd":  null
+    },
+    {
+        "ord":  122,
+        "name":  "mmioOpenA",
+        "fwd":  null
+    },
+    {
+        "ord":  123,
+        "name":  "mmioOpenW",
+        "fwd":  null
+    },
+    {
+        "ord":  124,
+        "name":  "mmioRead",
+        "fwd":  null
+    },
+    {
+        "ord":  125,
+        "name":  "mmioRenameA",
+        "fwd":  null
+    },
+    {
+        "ord":  126,
+        "name":  "mmioRenameW",
+        "fwd":  null
+    },
+    {
+        "ord":  127,
+        "name":  "mmioSeek",
+        "fwd":  null
+    },
+    {
+        "ord":  128,
+        "name":  "mmioSendMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  129,
+        "name":  "mmioSetBuffer",
+        "fwd":  null
+    },
+    {
+        "ord":  130,
+        "name":  "mmioSetInfo",
+        "fwd":  null
+    },
+    {
+        "ord":  131,
+        "name":  "mmioStringToFOURCCA",
+        "fwd":  null
+    },
+    {
+        "ord":  132,
+        "name":  "mmioStringToFOURCCW",
+        "fwd":  null
+    },
+    {
+        "ord":  133,
+        "name":  "mmioWrite",
+        "fwd":  null
+    },
+    {
+        "ord":  134,
+        "name":  "mmsystemGetVersion",
+        "fwd":  null
+    },
+    {
+        "ord":  135,
+        "name":  "sndPlaySoundA",
+        "fwd":  null
+    },
+    {
+        "ord":  136,
+        "name":  "sndPlaySoundW",
+        "fwd":  null
+    },
+    {
+        "ord":  137,
+        "name":  "timeBeginPeriod",
+        "fwd":  null
+    },
+    {
+        "ord":  138,
+        "name":  "timeEndPeriod",
+        "fwd":  null
+    },
+    {
+        "ord":  139,
+        "name":  "timeGetDevCaps",
+        "fwd":  null
+    },
+    {
+        "ord":  140,
+        "name":  "timeGetSystemTime",
+        "fwd":  null
+    },
+    {
+        "ord":  141,
+        "name":  "timeGetTime",
+        "fwd":  null
+    },
+    {
+        "ord":  142,
+        "name":  "timeKillEvent",
+        "fwd":  null
+    },
+    {
+        "ord":  143,
+        "name":  "timeSetEvent",
+        "fwd":  null
+    },
+    {
+        "ord":  144,
+        "name":  "waveInAddBuffer",
+        "fwd":  null
+    },
+    {
+        "ord":  145,
+        "name":  "waveInClose",
+        "fwd":  null
+    },
+    {
+        "ord":  146,
+        "name":  "waveInGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  147,
+        "name":  "waveInGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  148,
+        "name":  "waveInGetErrorTextA",
+        "fwd":  null
+    },
+    {
+        "ord":  149,
+        "name":  "waveInGetErrorTextW",
+        "fwd":  null
+    },
+    {
+        "ord":  150,
+        "name":  "waveInGetID",
+        "fwd":  null
+    },
+    {
+        "ord":  151,
+        "name":  "waveInGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  152,
+        "name":  "waveInGetPosition",
+        "fwd":  null
+    },
+    {
+        "ord":  153,
+        "name":  "waveInMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  154,
+        "name":  "waveInOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  155,
+        "name":  "waveInPrepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  156,
+        "name":  "waveInReset",
+        "fwd":  null
+    },
+    {
+        "ord":  157,
+        "name":  "waveInStart",
+        "fwd":  null
+    },
+    {
+        "ord":  158,
+        "name":  "waveInStop",
+        "fwd":  null
+    },
+    {
+        "ord":  159,
+        "name":  "waveInUnprepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  160,
+        "name":  "waveOutBreakLoop",
+        "fwd":  null
+    },
+    {
+        "ord":  161,
+        "name":  "waveOutClose",
+        "fwd":  null
+    },
+    {
+        "ord":  162,
+        "name":  "waveOutGetDevCapsA",
+        "fwd":  null
+    },
+    {
+        "ord":  163,
+        "name":  "waveOutGetDevCapsW",
+        "fwd":  null
+    },
+    {
+        "ord":  164,
+        "name":  "waveOutGetErrorTextA",
+        "fwd":  null
+    },
+    {
+        "ord":  165,
+        "name":  "waveOutGetErrorTextW",
+        "fwd":  null
+    },
+    {
+        "ord":  166,
+        "name":  "waveOutGetID",
+        "fwd":  null
+    },
+    {
+        "ord":  167,
+        "name":  "waveOutGetNumDevs",
+        "fwd":  null
+    },
+    {
+        "ord":  168,
+        "name":  "waveOutGetPitch",
+        "fwd":  null
+    },
+    {
+        "ord":  169,
+        "name":  "waveOutGetPlaybackRate",
+        "fwd":  null
+    },
+    {
+        "ord":  170,
+        "name":  "waveOutGetPosition",
+        "fwd":  null
+    },
+    {
+        "ord":  171,
+        "name":  "waveOutGetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  172,
+        "name":  "waveOutMessage",
+        "fwd":  null
+    },
+    {
+        "ord":  173,
+        "name":  "waveOutOpen",
+        "fwd":  null
+    },
+    {
+        "ord":  174,
+        "name":  "waveOutPause",
+        "fwd":  null
+    },
+    {
+        "ord":  175,
+        "name":  "waveOutPrepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  176,
+        "name":  "waveOutReset",
+        "fwd":  null
+    },
+    {
+        "ord":  177,
+        "name":  "waveOutRestart",
+        "fwd":  null
+    },
+    {
+        "ord":  178,
+        "name":  "waveOutSetPitch",
+        "fwd":  null
+    },
+    {
+        "ord":  179,
+        "name":  "waveOutSetPlaybackRate",
+        "fwd":  null
+    },
+    {
+        "ord":  180,
+        "name":  "waveOutSetVolume",
+        "fwd":  null
+    },
+    {
+        "ord":  181,
+        "name":  "waveOutUnprepareHeader",
+        "fwd":  null
+    },
+    {
+        "ord":  182,
+        "name":  "waveOutWrite",
+        "fwd":  null
+    }
+]

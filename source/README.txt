@@ -1,0 +1,4 @@
+Source of the First-Person mod (the DLL; its log calls itself First-Person 0.2.0).
+Build: cargo build --release (Rust, windows-sys 0.61.2 only). On Linux, cargo xwin build --release --target x86_64-pc-windows-msvc.
+The output first_person.dll is the mod (target\release\, or target\x86_64-pc-windows-msvc\release\ with an explicit target). It is shipped as first-person.dll for larp's mods folder. Legacy hosts can rename it to winmm.dll beside larp.exe or darner.exe, or use Darner's mods folder.
+A tap of the toggle key (F3 by default, first-person.ini) switches the title's hidden first-person view; holding it opens a small camera/FOV menu. The view is requested through the camera component's requested-mode field (title+0xA8), so the title's own switch does the transition. The FOV is taken from the final rendered frame and can be widened through the tangent. GPL-3.0-or-later.
