@@ -122,18 +122,11 @@ fn take_dump() -> bool {
     DUMP_NOW.swap(false, Relaxed)
 }
 
-/// Whether `base` looks like this build's mapped image: the camera call, the view-mode switch and
-/// the relocated component vtable. A copy of the executable has the same header but not the
-/// relocated vtable, so this is what tells the mapped image apart.
+/// Whether `base` looks like this build's mapped image: the component vtable's slot 5 is relocated
+/// to the per-frame update at this base. A copy of the executable has the preferred-image-base
+/// values there, so it does not match. The camera call itself is checked at install, where a
+/// conflict with another mod can be named in the log.
 pub fn is_this_build(base: usize) -> bool {
-    let mut head = [0u8; 11];
-    if !mem::bytes(base + CALL_SITE_RVA - 3, &mut head) || head != CALL_HEAD {
-        return false;
-    }
-    let mut prologue = [0u8; 22];
-    if !mem::bytes(base + CALL_TARGET_RVA, &mut prologue) || prologue != SWITCH_PROLOGUE {
-        return false;
-    }
     mem::u64(base + COMPONENT_VTABLE_RVA + 5 * 8) == Some((base + COMPONENT_UPDATE_RVA) as u64)
 }
 
