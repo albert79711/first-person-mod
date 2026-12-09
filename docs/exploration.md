@@ -361,23 +361,19 @@ experiment. The neck-hole case needs the position fix first.
 
 ### 5.5 What the probe logs
 
-The mod's `probe=on` option (also the **Head probe** menu row) is read-only. It
-writes four times a second while first person is on, and on every camera dump:
+The mod's `probe=on` option (also the **Head probe** menu row) is read-only and
+off by default. While first person is on it writes one compact line every four
+seconds with:
 
-- player, ped, skeleton object, bone count and posed slots;
-- head bone index/slot, world position and quaternion;
-- `skel_neck1` world position and quaternion, and the head-to-neck distance;
-- the game's gameplay-camera position, rotation and FOV, the head-to-camera
-  distance, and that offset in head space;
-- the active camera object, its selected view and right/up/back rows, plus the
-  packed position row;
-- the player camera matrix and FOV copy;
-- the camera matrix in the viewport record, which the post-processing and
-  frame-generation path reads.
+- the head world position, the gameplay-camera position, forward direction,
+  pitch and FOV, and the head-to-camera distance;
+- the final rendered frame's position, forward/pitch, look context and any
+  published override.
 
-That log answers the two questions the design needs: how far the head is from
-the camera in each pose, and whether the camera object or the player copy holds
-the transform the renderer uses.
+Camera dumps log the component's fields on a transition; they no longer append a
+head probe. The earlier research probe (bones, viewport copy, mode bytes, pitch
+field scan) was removed once the design settled; the findings below are what it
+established.
 
 ### 5.6 What the first probe run found
 
@@ -604,14 +600,12 @@ spans (only the transient `+0xA0` did), so the mode is not exposed there. The
 vehicle state is selected deeper in the camera/player stack, as with the idle
 collapse in 5.6.
 
-**Diagnostic.** `0.4.0` adds a read-only `source/src/scan.rs`. While the probe
-runs it looks, in the player, ped, camera object and camera component, for a
-float equal to the current camera pitch in radians or degrees (either sign). A
-field has to match on two samples before it is logged, so random float
-coincidences drop out. It also logs the player/ped `+0x131` flags, the ped
-`+0x258`/`+0x25E`/`+0x2154` fields and the component `+0xAC`/`+0xB0`/`+0xD1`,
-which may name the current mode. A vehicle span in the next log should show
-which field tracks the pitch and which state byte distinguishes the mode.
+**Diagnostic (removed in `0.7.3`).** `0.4.0` added a read-only scan of the
+player, ped, camera object and camera component for a float equal to the
+current camera pitch (radians or degrees, either sign). A field had to match on
+two samples before it was logged; it also logged the mode bytes. The scan and
+its log lines were removed once the control settled at the final frame; the
+findings below are what it established.
 
 The follow-up run holds each state still, so the limits are clean:
 
@@ -786,6 +780,27 @@ Limits for now:
 - On-foot and vehicle are the two pages the game currently exposes well enough
   to test; the page list is just data, so another view can be added when a
   reliable way to identify it is found.
+
+### 5.13 Depth of field
+
+The title's DoF is a GPU post-process with a screen-centre autofocus. Two
+temporary probe builds looked for a CPU-side lens/focus field on both the
+camera object (`player+0x238`) and the camera-mode object; the four candidate
+floats were zero in every sample, including first person, third person and
+aiming, and the script-camera DoF parameter object was never present. The
+behaviour matches the GPU autofocus: a drawn weapon puts near geometry at the
+centre and looks sharp; holstered, the centre falls past the body and near
+objects blur. There is no exposed setting, and the native
+`SET_CAM_FOCUS_DISTANCE` / `SET_CAM_DOF_PARAMS` calls only apply to script
+cameras.
+
+A clean first-person-only switch therefore belongs in larp's GPU layer, which
+already lists the DoF programs (`crates/larp-gpu/src/dof.rs`): the first-person
+gate can come from `firstperson::selecting`, which sees the title's view mode,
+but a clean effect bypass needs the title's `CS_SkipComposite` in the
+composite's place (or a lens-constant patch). `LARP_SKIP_PIPELINES` only drops
+a pass and leaves its target stale. Given the blur is marginal, this is left as
+a future larp feature; the probes and their log lines were removed in `0.7.3`.
 
 ## References
 

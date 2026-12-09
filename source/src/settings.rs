@@ -20,8 +20,8 @@ const DEFAULT_KEY: u16 = 0x72;
 
 static KEY: AtomicU16 = AtomicU16::new(DEFAULT_KEY);
 static KEY_NAME: OnceLock<String> = OnceLock::new();
-/// The head/camera probe: read-only, on while this research is in progress.
-static PROBE: AtomicBool = AtomicBool::new(true);
+/// The head/camera probe: read-only and off by default; the menu's Head probe row enables it.
+static PROBE: AtomicBool = AtomicBool::new(false);
 
 /// The optional head-follow correction. Off by default; the offsets and rate are in metres and
 /// per second.
@@ -206,9 +206,9 @@ const FOV_COMMENT: &str = concat!(
     "fov=1.00\n",
 );
 const PROBE_COMMENT: &str = concat!(
-    "\n; probe: write the head bone and camera transform to the log (read-only research).\n",
-    ";        on, off.\n",
-    "probe=on\n",
+    "\n; probe: a compact head/camera line in the log, for reporting a problem (read-only).\n",
+    ";        off by default; on, off. The menu's Head probe row writes this.\n",
+    "probe=off\n",
 );
 const HEAD_COMMENT: &str = concat!(
     "\n; head_follow: anchor the first-person camera position to the head every frame.\n",
@@ -272,9 +272,9 @@ fn template() -> String {
         "; fov: first-person field-of-view multiplier, 1.00 to 2.00.\n",
         "fov=1.00\n",
         "\n",
-        "; probe: write the head bone and camera transform to the log (read-only research).\n",
-        ";        on, off.\n",
-        "probe=on\n",
+        "; probe: a compact head/camera line in the log, for reporting a problem (read-only).\n",
+        ";        off by default; on, off. The menu's Head probe row writes this.\n",
+        "probe=off\n",
         "\n",
         "; head_follow: anchor the first-person camera position to the head every frame.\n",
         ";              off, on. Off by default; the menu can toggle it.\n",

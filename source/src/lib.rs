@@ -33,13 +33,13 @@ mod look;
 #[allow(dead_code)] // the other memory readers are kept from the example for future work
 mod mem;
 mod menu;
-mod scan;
 mod settings;
 mod vehicle;
 
 use std::ffi::c_void;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -56,7 +56,7 @@ use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemDirec
 use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcess, GetCurrentProcessId};
 
-const VERSION: &str = "0.7.2";
+const VERSION: &str = "0.7.3";
 
 /// The title this is for: game_scarlett_master.exe of the Xbox version 1.0.2.1, by its PE header.
 const TITLE_MACHINE: u16 = 0x8664;
@@ -133,8 +133,15 @@ fn module_path(module: HMODULE) -> PathBuf {
 
 /// One line at a time: the title's thread and the mod's both write.
 static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// A hard stop, so a forgotten debug option cannot fill the disk. The compact log stays far
+/// below this in normal play.
+const MAX_LOG_LINES: u32 = 20_000;
+static LOG_LINES: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) fn log(line: &str) {
+    if LOG_LINES.fetch_add(1, Relaxed) >= MAX_LOG_LINES {
+        return;
+    }
     let Some(path) = SELF_PATH.get() else { return };
     let file = path.with_file_name("first-person.log");
     let _held = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());

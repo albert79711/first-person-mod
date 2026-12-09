@@ -1,6 +1,6 @@
 [package]
 name = "first-person"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2021"
 description = "First-Person Mod: the title's hidden first-person view with a camera/FOV menu (standalone DLL)"
 license = "GPL-3.0-or-later"

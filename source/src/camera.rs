@@ -73,11 +73,6 @@ static S_PHASE: AtomicU8 = AtomicU8::new(0);
 static S_FOV: AtomicU32 = AtomicU32::new(0);
 static S_RAW: AtomicU32 = AtomicU32::new(0);
 
-/// The camera component last seen at the call site, for read-only probes. `0` while none has run.
-pub fn component() -> usize {
-    OBJECT.load(Relaxed)
-}
-
 /// What the menu shows of the camera, read without touching the title.
 #[derive(Clone, Copy)]
 pub struct Snapshot {
@@ -180,8 +175,6 @@ pub fn run(base: usize) -> ! {
     let mut warned_request = false;
     let mut release_since = 0u32;
     let mut warned_release = false;
-    let mut last_fov = 0.0f32;
-    let mut fov_lines = 0u32;
     let mut tick = 0u32;
     let mut follow = crate::follow::Follow::new();
     let mut look = crate::look::Look::new();
@@ -390,41 +383,9 @@ pub fn run(base: usize) -> ! {
         S_WANT.store(want, Relaxed);
         S_PHASE.store(phase as u8, Relaxed);
 
-        // The final frame's angle, when it moves enough to be worth a line. Capped, so a forgotten
-        // trace cannot fill the disk.
-        if want || phase != Phase::Off {
-            if let Some(shown) = fov::final_fov(base) {
-                if (shown - last_fov).abs() >= 1.0 && fov_lines < 200 {
-                    fov_lines += 1;
-                    let raw = if first {
-                        format!("{:.1}", fov::raw_fov())
-                    } else {
-                        String::from("n/a")
-                    };
-                    log(&format!(
-                        "fov: final frame {shown:.1} deg (x{:.2}, raw {raw}, mode {mode})",
-                        fov::effective_scale()
-                    ));
-                    last_fov = shown;
-                }
-            }
-        }
-
-        // The head probe samples four times a second while first person is held, so a short
-        // animation or a look-down pose is not missed between two-second summaries.
-        if tick % 250 == 0 && crate::settings::probe() && first {
+        // The compact probe is opt-in and low-rate: enough to compare a state, not a trace.
+        if tick % 2000 == 0 && crate::settings::probe() && first {
             crate::head::log(base, "probe");
-        }
-
-        // A quiet summary every two seconds while the view is ours, so a log always has a recent
-        // sample of everything at once.
-        if tick % 1000 == 0 && (want || phase != Phase::Off) {
-            log(&format!(
-                "summary: mode {mode}, prev {prev}, override {over}, request {request}, want {want}, phase {}, final FOV {:.1} deg (x{:.2})",
-                phase.name(),
-                fov::final_fov(base).unwrap_or(0.0),
-                fov::effective_scale()
-            ));
         }
 
         pause();
@@ -500,5 +461,4 @@ fn dump(base: usize, obj: usize, why: &str) {
         field(OVERRIDE),
         field(REQUEST),
     ));
-    crate::head::log(base, why);
 }

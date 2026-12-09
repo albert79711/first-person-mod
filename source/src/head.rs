@@ -37,10 +37,6 @@ const WORLD_ROT: usize = 0x512_9280;
 const GAMEPLAY_CAM_COORD: usize = 0x5DA_D6B0;
 const GAMEPLAY_CAM_FOV: usize = 0x3CE_2080;
 const GAMEPLAY_CAM_ROT: usize = 0x3CE_1FF0;
-const VIEWPORT_TABLE: usize = 0xA94_BBB0;
-const VIEWPORT_INDEX: [usize; 2] = [0xA21_0D10, 0xA21_0D14];
-const VIEWPORT_RECORD: usize = 0x730;
-const VIEWPORT_CAMERA: usize = 0xC0;
 
 const PLAYER_CAMERA: usize = 0x238;
 const PLAYER_CAM_MATRIX: usize = 0x180;
@@ -56,10 +52,9 @@ const SKEL_COUNT: usize = 0x1D4;
 const SKEL_SLOTS: usize = 0x1D8;
 const TRANSFORM: usize = 48;
 
-/// Enough lines for a few minutes of fast sampling, without ever filling the disk.
+/// Enough lines for a long session of the compact probe, without ever filling the disk.
 const MAX_LINES: u32 = 4000;
 static LINES: AtomicU32 = AtomicU32::new(0);
-static SCANNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A script entity reference: two 8-byte cells.
 #[repr(C)]
@@ -81,8 +76,6 @@ struct Skel {
 /// The head's world transform, in the title's world units.
 #[derive(Clone, Copy)]
 struct Bone {
-    bone: i32,
-    slot: i32,
     pos: [f32; 3],
     quat: [f32; 4],
 }
@@ -95,12 +88,10 @@ pub(crate) struct Pose {
     pub forward: [f32; 3],
 }
 
-/// One 4x4 camera view: rows right, forward, up, and a packed position row.
+/// One 4x4 camera view: rows right, forward and up.
 #[derive(Clone, Copy)]
 struct View {
-    at: usize,
     rows: [[f32; 4]; 3],
-    packed: [u8; 16],
 }
 
 pub fn log(base: usize, why: &str) {
@@ -131,117 +122,28 @@ pub fn log(base: usize, why: &str) {
         return;
     };
     let (camera, view) = camera(base, player);
-    let (coord, rot, fov) = camera_pose(base, view.is_some());
-    if !SCANNED.swap(true, Relaxed) {
-        scan(base, player, camera, ped);
-    }
-    let mut player_matrix = [0u8; 0x40];
-    let matrix_ok = mem::bytes(player + PLAYER_CAM_MATRIX, &mut player_matrix);
-
-    let pos = head.pos;
-    let (cx, cy, cz) = (coord[0], coord[1], coord[2]);
-    let d = ((pos[0] - cx).powi(2) + (pos[1] - cy).powi(2) + (pos[2] - cz).powi(2)).sqrt();
-    crate::log(&format!(
-        "head probe ({why}): player {player:#x} ped {ped:#x} skel {:#x} ({} bones, {} posed) bone {} slot {}",
-        skel.obj, skel.count, skel.n, head.bone, head.slot
-    ));
-    crate::log(&format!(
-        "head probe: head pos ({:.3}, {:.3}, {:.3}) quat ({:.3}, {:.3}, {:.3}, {:.3})",
-        pos[0], pos[1], pos[2], head.quat[0], head.quat[1], head.quat[2], head.quat[3]
-    ));
-    let local_at = skel.buf + head.slot as usize * TRANSFORM;
-    let mut local = [0u8; TRANSFORM];
-    if mem::bytes(local_at, &mut local) {
-        let f = |i: usize| {
-            f32::from_le_bytes([
-                local[i * 4],
-                local[i * 4 + 1],
-                local[i * 4 + 2],
-                local[i * 4 + 3],
-            ])
-        };
-        crate::log(&format!(
-            "head probe: head local pose pos ({:.3}, {:.3}, {:.3}) quat ({:.3}, {:.3}, {:.3}, {:.3})",
-            f(4),
-            f(5),
-            f(6),
-            f(0),
-            f(1),
-            f(2),
-            f(3)
-        ));
-    }
-    if let Some(root) = bone_world(base, &skel, "skel_root") {
-        crate::log(&format!(
-            "head probe: root pos ({:.3}, {:.3}, {:.3}) quat ({:.3}, {:.3}, {:.3}, {:.3}) (head relative to this)",
-            root.pos[0], root.pos[1], root.pos[2], root.quat[0], root.quat[1], root.quat[2], root.quat[3]
-        ));
-    }
-    if let Some(neck) = bone_world(base, &skel, "skel_neck1") {
-        let hn = distance(pos, neck.pos);
-        crate::log(&format!(
-            "head probe: neck1 pos ({:.3}, {:.3}, {:.3}) quat ({:.3}, {:.3}, {:.3}, {:.3}); head->neck1 {hn:.3}",
-            neck.pos[0], neck.pos[1], neck.pos[2],
-            neck.quat[0], neck.quat[1], neck.quat[2], neck.quat[3]
-        ));
-    }
-    let delta = [coord[0] - pos[0], coord[1] - pos[1], coord[2] - pos[2]];
-    let local = qrot(qconj(head.quat), delta);
-    crate::log(&format!(
-        "head probe: cam coord ({cx:.3}, {cy:.3}, {cz:.3}) rot ({:.3}, {:.3}, {:.3}) fov {fov:.2}; head->cam {d:.3}; head-space ({:.3}, {:.3}, {:.3})",
-        rot[0], rot[1], rot[2],
-        local[0], local[1], local[2]
-    ));
-    match view {
+    let (coord, _rot, fov) = camera_pose(base, view.is_some());
+    let cam = [coord[0], coord[1], coord[2]];
+    let d = distance(head.pos, cam);
+    let view_text = match view {
         Some(view) => {
-            let r = view.rows;
-            let vtable = mem::u64(camera).map(|v| v as usize).unwrap_or(0);
-            crate::log(&format!(
-                "head probe: camera {camera:#x} vtable {vtable:#x} view {:#x}; right ({:.3}, {:.3}, {:.3}) forward ({:.3}, {:.3}, {:.3}) up ({:.3}, {:.3}, {:.3})",
-                view.at,
-                r[0][0], r[0][1], r[0][2],
-                r[1][0], r[1][1], r[1][2],
-                r[2][0], r[2][1], r[2][2],
-            ));
-            crate::log(&format!(
-                "head probe: camera packed pos {}",
-                hex(&view.packed)
-            ));
+            let forward = view.rows[1];
+            let down = (-(forward[2] as f64)).clamp(-1.0, 1.0).asin().to_degrees();
+            format!(
+                "camera ({:.3}, {:.3}, {:.3}) forward ({:.3}, {:.3}, {:.3}) down {down:+.1} fov {fov:.1}",
+                cam[0], cam[1], cam[2], forward[0], forward[1], forward[2]
+            )
         }
-        None => crate::log(&format!(
-            "head probe: camera object {camera:#x} not readable"
-        )),
-    }
-    if matrix_ok {
-        let row = |i: usize| {
-            f32::from_le_bytes([
-                player_matrix[i * 4],
-                player_matrix[i * 4 + 1],
-                player_matrix[i * 4 + 2],
-                player_matrix[i * 4 + 3],
-            ])
-        };
-        crate::log(&format!(
-            "head probe: player cam rows right ({:.3}, {:.3}, {:.3}) forward ({:.3}, {:.3}, {:.3}) up ({:.3}, {:.3}, {:.3})",
-            row(0), row(1), row(2), row(4), row(5), row(6), row(8), row(9), row(10)
-        ));
-        crate::log(&format!(
-            "head probe: player cam packed pos {}",
-            hex(&player_matrix[0x30..0x40])
-        ));
-    }
-    if let Some(fov) = mem::u32(player + PLAYER_CAM_FOV) {
-        crate::log(&format!(
-            "head probe: player camera fov field {:.3}",
-            f32::from_bits(fov)
-        ));
-    }
-    viewport(base);
+        None => format!(
+            "camera {camera:#x} not readable; coord ({:.3}, {:.3}, {:.3}) fov {fov:.1}",
+            cam[0], cam[1], cam[2]
+        ),
+    };
+    crate::log(&format!(
+        "head probe ({why}): head ({:.3}, {:.3}, {:.3}); {view_text}; head->cam {d:.3}",
+        head.pos[0], head.pos[1], head.pos[2]
+    ));
     final_frame_probe();
-    component_flags();
-    let component = crate::camera::component();
-    crate::scan::state(player, ped, component);
-    crate::scan::pitch_fields(player, ped, camera, component, rot[0]);
 }
 
 /// The final rendered camera frame's packed position and forward row: the values the hooks
@@ -274,49 +176,14 @@ fn final_frame_probe() {
     };
     match crate::frame::target() {
         Some(t) => crate::log(&format!(
-            "head probe: final frame pos {shown} packed {}; override ({:.3}, {:.3}, {:.3}); forward ({:.3}, {:.3}, {:.3}) down {down:.1}; look {look}",
-            hex(&raw[0x30..0x40]),
-            t[0],
-            t[1],
-            t[2],
-            forward[0],
-            forward[1],
-            forward[2]
+            "head probe: final frame pos {shown} override ({:.3}, {:.3}, {:.3}) forward ({:.3}, {:.3}, {:.3}) down {down:.1}; look {look}",
+            t[0], t[1], t[2], forward[0], forward[1], forward[2]
         )),
         None => crate::log(&format!(
-            "head probe: final frame pos {shown} packed {}; override off; forward ({:.3}, {:.3}, {:.3}) down {down:.1}; look {look}",
-            hex(&raw[0x30..0x40]),
-            forward[0],
-            forward[1],
-            forward[2]
+            "head probe: final frame pos {shown} override off forward ({:.3}, {:.3}, {:.3}) down {down:.1}; look {look}",
+            forward[0], forward[1], forward[2]
         )),
     }
-}
-
-/// The camera component's state bytes, once per sample. Comparing them across a frozen span shows
-/// which flag or counter changes when the title stops updating the view.
-fn component_flags() {
-    let obj = crate::camera::component();
-    if obj == 0 {
-        return;
-    }
-    let mut raw = [0u8; 0x60];
-    if !mem::bytes(obj + 0x90, &mut raw) {
-        return;
-    }
-    let field = |offset: usize| {
-        mem::u32(obj + offset)
-            .map(|v| (v as i32).to_string())
-            .unwrap_or_else(|| "?".to_string())
-    };
-    crate::log(&format!(
-        "head probe: component {obj:#x} mode {} prev {} override {} request {} | +0x90: {}",
-        field(0x98),
-        field(0x9C),
-        field(0xA4),
-        field(0xA8),
-        hex(&raw)
-    ));
 }
 
 /// Reads the head position plus the head-up and body-forward directions. Read-only; the follow
@@ -371,38 +238,6 @@ pub(crate) fn camera_axes(base: usize, player: usize) -> Option<CameraAxes> {
     Some(CameraAxes { heading, down })
 }
 
-/// The camera matrix the post-processing/frame-generation path reads, for comparison with the
-/// camera object and the player copy. It is a copy, not the transform the mod would edit.
-fn viewport(base: usize) {
-    let mut seen = [usize::MAX; 2];
-    for (n, index_at) in VIEWPORT_INDEX.iter().enumerate() {
-        let Some(index) = mem::u32(base + index_at) else {
-            continue;
-        };
-        let index = index as usize;
-        if index > 0x100 || seen[..n].contains(&index) {
-            continue;
-        }
-        seen[n] = index;
-        let at = base + VIEWPORT_TABLE + index * VIEWPORT_RECORD + VIEWPORT_CAMERA;
-        let mut raw = [0u8; 0x40];
-        if !mem::bytes(at, &mut raw) {
-            continue;
-        }
-        let row = |i: usize| {
-            f32::from_le_bytes([raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]])
-        };
-        crate::log(&format!(
-            "head probe: viewport {n} record {index} right ({:.3}, {:.3}, {:.3}) up ({:.3}, {:.3}, {:.3}) back ({:.3}, {:.3}, {:.3}) pos ({:.3}, {:.3}, {:.3})",
-            row(0), row(1), row(2),
-            row(4), row(5), row(6),
-            row(8), row(9), row(10),
-            row(12), row(13), row(14)
-        ));
-    }
-}
-
-/// The player object, via the title's no-argument accessor.
 pub(crate) fn player(base: usize) -> Option<usize> {
     let at = base + PLAYER_GETTER;
     let mut head = [0u8; 8];
@@ -522,8 +357,6 @@ fn bone_world(base: usize, skel: &Skel, name: &str) -> Option<Bone> {
         return None;
     }
     Some(Bone {
-        bone,
-        slot,
         pos: [pos[0], pos[1], pos[2]],
         quat,
     })
@@ -556,9 +389,7 @@ fn camera(base: usize, player: usize) -> (usize, Option<View>) {
             *value = f32::from_le_bytes([raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]);
         }
     }
-    let mut packed = [0u8; 16];
-    packed.copy_from_slice(&raw[0x30..0x40]);
-    (camera, Some(View { at, rows, packed }))
+    (camera, Some(View { rows }))
 }
 
 /// The game's own `GET_GAMEPLAY_CAM_COORD`, `GET_GAMEPLAY_CAM_ROT(2)` and
@@ -601,37 +432,6 @@ fn readable(_base: usize, p: usize) -> Option<usize> {
     }
     let mut b = [0u8; 8];
     mem::bytes(p, &mut b).then_some(p)
-}
-
-/// Once per session: where (if anywhere) the player and camera objects hold the ped pointer.
-/// This is only a hint for later work; nothing depends on it yet.
-fn scan(base: usize, player: usize, camera: usize, ped: usize) {
-    let ped = ped as u64;
-    let player_ptr = player as u64;
-    for (what, at, len) in [
-        ("player", player, 0x2000usize),
-        ("camera", camera, 0x2A0usize),
-    ] {
-        if at < 0x1_0000 {
-            continue;
-        }
-        for offset in (0..len).step_by(8) {
-            let Some(value) = mem::u64(at + offset) else {
-                continue;
-            };
-            if value == ped {
-                crate::log(&format!(
-                    "head probe scan: ped pointer at {what}+{offset:#x}"
-                ));
-            }
-            if value == player_ptr && what != "player" {
-                crate::log(&format!(
-                    "head probe scan: player pointer at {what}+{offset:#x}"
-                ));
-            }
-        }
-    }
-    let _ = base;
 }
 
 fn normalize(v: [f32; 3]) -> Option<[f32; 3]> {
@@ -680,10 +480,6 @@ fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
-fn qconj(q: [f32; 4]) -> [f32; 4] {
-    [-q[0], -q[1], -q[2], q[3]]
-}
-
 /// Rotates `v` by quaternion `q` (x, y, z, w).
 fn qrot(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
     let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
@@ -696,14 +492,6 @@ fn qrot(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
         vy + w * ty + z * tx - x * tz,
         vz + w * tz + x * ty - y * tx,
     ]
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02X}"))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// The standard JOAAT hash the title's bone lookup takes (lower-case names).

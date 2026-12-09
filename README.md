@@ -65,8 +65,8 @@ The menu has eight rows:
 - **Head forward** — the forward part of that offset, adjusted in the menu or the ini.
 - **Head up** — the upward part of that offset, adjusted in the menu or the ini.
 - **Camera modes** — opens the per-context camera pages (below).
-- **Head probe** — read-only, four samples a second: writes the head and neck bones, the camera
-  transform, and the camera component's state bytes to the log.
+- **Head probe** — opt-in, read-only, one compact line every four seconds: head position, camera
+  position/forward/pitch/FOV, and the final rendered frame with any override. Off by default.
 - **Camera dump** — writes the camera component's view fields and nearby bytes to the log.
 
 **Camera modes** is a page per context, like `protagonist-swap`'s morph screen. A **Mode** row at
@@ -134,9 +134,9 @@ key=F3
 ; fov: first-person field-of-view multiplier, 1.00 to 2.00.
 fov=1.00
 
-; probe: write the head bone and camera transform to the log (read-only research).
-;        on, off.
-probe=on
+; probe: a compact head/camera line in the log, for reporting a problem (read-only).
+;        off by default; on, off. The menu's Head probe row writes this.
+probe=off
 
 ; head_follow: anchor the first-person camera position to the head every frame.
 ;              off, on. Off by default; the menu can toggle it.
@@ -192,7 +192,7 @@ head_swing_vehicle=0.0
 |---|---|
 | `key` | The toggle key. Default `F3`. A name — `F1`…`F24`, `A`…`Z`, `0`…`9`, `Insert`, `Delete`, `Home`, `End`, `PgUp`, `PgDn`, `Space`, and similar — or a virtual-key code such as `0x78`. Change it if another mod wants the same key. Up/Down/Left/Right/Enter/Escape are reserved for the menu. |
 | `fov` | The first-person FOV multiplier, `1.00`–`2.00`. The menu writes this line; editing it by hand is fine too. |
-| `probe` | `on`/`off`. The read-only head/camera research log. The menu's **Head probe** row writes this line. |
+| `probe` | `on`/`off`. The opt-in compact head/camera line, off by default. The menu's **Head probe** row writes this line. |
 | `head_follow` | `on`/`off`. Anchor the first-person camera position to the head at the configured offset. The menu's **Head follow** row writes this line. |
 | `head_forward` | Metres in front of the head for the corrected camera when looking down, `0.00`–`0.50`. Default `0.18`. |
 | `head_up` | Metres above the head for the corrected camera when level, `-0.20`–`0.50`. Default `0.09`. The correction halves this at full downward pitch as the forward offset takes over. |
@@ -256,15 +256,13 @@ toggle key first asks the title for third person.
 
 ## Log
 
-`first-person.log` is written beside the DLL, and is **cleared at the start of every run** so a log
-only holds the run it belongs to. It says whether the title was found, whether the camera and FOV
-hooks were placed, the configured key, every switch, every camera transition, component dumps,
-menu actions, the final-FOV lines, head-follow position events, look-mode changes (on foot or
-vehicle, with the raw FOV and whether the seat or the FOV fallback decided), and — while
-`probe=on` —
-the head and camera transforms, the final rendered frame's position, forward angle and any
-published override, the look context, the player/ped/component mode bytes, and any float field
-that tracks the camera's pitch.
+`first-person.log` is written beside the DLL, is **cleared at the start of every run**, and is
+capped at 20,000 lines so a forgotten debug option cannot fill the disk. It records the startup
+and hook lines, the configured key, every switch and camera transition, look-mode changes (on foot
+or vehicle, with the raw FOV and whether the seat or the FOV fallback decided), menu actions and
+head-follow events. The opt-in **Head probe** adds one compact line every four seconds with the
+head and camera positions, the camera forward/pitch/FOV and the final rendered frame; it is off
+unless `probe=on` or the menu row is enabled.
 
 ## Source
 
