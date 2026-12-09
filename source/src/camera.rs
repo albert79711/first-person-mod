@@ -26,7 +26,7 @@
 use std::sync::atomic::{
     AtomicBool, AtomicI32, AtomicU32, AtomicU8, AtomicUsize, Ordering::Relaxed,
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::hook;
 use crate::mem;
@@ -72,6 +72,11 @@ static S_WANT: AtomicBool = AtomicBool::new(false);
 static S_PHASE: AtomicU8 = AtomicU8::new(0);
 static S_FOV: AtomicU32 = AtomicU32::new(0);
 static S_RAW: AtomicU32 = AtomicU32::new(0);
+
+/// The camera component last seen at the call site, for read-only probes. `0` while none has run.
+pub fn component() -> usize {
+    OBJECT.load(Relaxed)
+}
 
 /// What the menu shows of the camera, read without touching the title.
 #[derive(Clone, Copy)]
@@ -178,6 +183,9 @@ pub fn run(base: usize) -> ! {
     let mut last_fov = 0.0f32;
     let mut fov_lines = 0u32;
     let mut tick = 0u32;
+    let mut follow = crate::follow::Follow::new();
+    let mut look = crate::look::Look::new();
+    let mut last_tick = Instant::now();
 
     log(&format!(
         "first person: {} taps the view; holding it opens the camera menu",
@@ -193,6 +201,9 @@ pub fn run(base: usize) -> ! {
     }
 
     loop {
+        let now = Instant::now();
+        let dt = now.duration_since(last_tick).as_secs_f32().min(0.1);
+        last_tick = now;
         tick = tick.wrapping_add(1);
         fov::tick(tick);
 
@@ -368,6 +379,14 @@ pub fn run(base: usize) -> ! {
             }
         }
 
+        if first && phase == Phase::Held && want {
+            look.tick(base);
+            follow.tick(base, dt);
+        } else {
+            look.reset();
+            follow.reset();
+        }
+
         S_WANT.store(want, Relaxed);
         S_PHASE.store(phase as u8, Relaxed);
 
@@ -384,11 +403,17 @@ pub fn run(base: usize) -> ! {
                     };
                     log(&format!(
                         "fov: final frame {shown:.1} deg (x{:.2}, raw {raw}, mode {mode})",
-                        fov::scale()
+                        fov::effective_scale()
                     ));
                     last_fov = shown;
                 }
             }
+        }
+
+        // The head probe samples four times a second while first person is held, so a short
+        // animation or a look-down pose is not missed between two-second summaries.
+        if tick % 250 == 0 && crate::settings::probe() && first {
+            crate::head::log(base, "probe");
         }
 
         // A quiet summary every two seconds while the view is ours, so a log always has a recent
@@ -398,7 +423,7 @@ pub fn run(base: usize) -> ! {
                 "summary: mode {mode}, prev {prev}, override {over}, request {request}, want {want}, phase {}, final FOV {:.1} deg (x{:.2})",
                 phase.name(),
                 fov::final_fov(base).unwrap_or(0.0),
-                fov::scale()
+                fov::effective_scale()
             ));
         }
 
@@ -475,4 +500,5 @@ fn dump(base: usize, obj: usize, why: &str) {
         field(OVERRIDE),
         field(REQUEST),
     ));
+    crate::head::log(base, why);
 }

@@ -10,6 +10,12 @@
 //! Keys while open: Up/Down chooses a row, Left/Right changes it, Enter does the row's action,
 //! Escape or a tap of the toggle key closes. The toggle key itself is read by `crate::input`; a
 //! tap toggles the view, a hold opens this.
+//!
+//! **Camera modes** is a page per context, like `protagonist-swap`'s morph screen: a Mode row at
+//! the top, Left/Right on it (or Page Up/Down anywhere) switches between **On foot** and
+//! **Vehicle**, Up/Down chooses a value row, Left/Right changes that value, Enter resets it, and
+//! Backspace goes back to the main rows. A page is a list of value rows, so another native camera
+//! value (a radial/lateral over-shoulder offset, say) only adds a row and a setting.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
@@ -23,7 +29,8 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_UP,
+    GetAsyncKeyState, VK_BACK, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT,
+    VK_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetClientRect,
@@ -39,6 +46,10 @@ use crate::{first_person, fov};
 
 static OPEN: AtomicBool = AtomicBool::new(false);
 static ROW: AtomicUsize = AtomicUsize::new(0);
+/// The screen: 0 the main rows, 1 the camera-mode pages.
+static SCREEN: AtomicUsize = AtomicUsize::new(0);
+/// The camera-mode page: 0 on foot, 1 vehicle.
+static MODE: AtomicUsize = AtomicUsize::new(0);
 static OVERLAY: AtomicUsize = AtomicUsize::new(0);
 
 pub fn is_open() -> bool {
@@ -46,10 +57,13 @@ pub fn is_open() -> bool {
 }
 
 pub fn open() {
+    SCREEN.store(0, Relaxed);
+    ROW.store(0, Relaxed);
     OPEN.store(true, Relaxed);
 }
 
 pub fn close() {
+    SCREEN.store(0, Relaxed);
     OPEN.store(false, Relaxed);
 }
 
@@ -73,15 +87,106 @@ const WIDTH: i32 = 560;
 const HEAD_H: i32 = 44;
 const EDGE: i32 = 20;
 const ROW_H: i32 = 32;
-const ROWS: usize = 3;
-const DIAG_T: i32 = HEAD_H + 8 + ROWS as i32 * ROW_H + 8;
+const MAIN_ROWS: usize = 8;
+/// The tallest screen (the vehicle page has more rows than the main menu), for the window
+/// height and the diagnostics panel.
+const LAYOUT_ROWS: usize = 10;
+const DIAG_T: i32 = HEAD_H + 8 + LAYOUT_ROWS as i32 * ROW_H + 8;
 const DIAG_H: i32 = 136;
 const FOOT_H: i32 = 40;
 const HEIGHT: i32 = DIAG_T + DIAG_H + FOOT_H;
 
 const ROW_FIRST: usize = 0;
 const ROW_FOV: usize = 1;
-const ROW_DUMP: usize = 2;
+const ROW_HEAD: usize = 2;
+const ROW_FORWARD: usize = 3;
+const ROW_UP: usize = 4;
+const ROW_CAMERA: usize = 5;
+const ROW_PROBE: usize = 6;
+const ROW_DUMP: usize = 7;
+
+const MODE_FOOT: usize = 0;
+const MODE_VEHICLE: usize = 1;
+const MODE_COUNT: usize = 2;
+
+/// One row of a camera-mode page. The page is the context: on foot or vehicle.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CameraRow {
+    /// The page selector itself; Left/Right switches pages.
+    Mode,
+    FootDown,
+    FootUp,
+    VehicleDown,
+    VehicleUp,
+    VehicleFov,
+    /// Per-view deltas over the base FOV and head offsets.
+    FovDelta,
+    ForwardDelta,
+    UpDelta,
+    /// How much of the title's own position to keep near the horizon.
+    Leniency,
+    /// Eye radius in front of the neck, carried around it as the view turns.
+    Swing,
+    /// Puts every value on this page back to the title's own.
+    Reset,
+}
+
+fn screen_index() -> usize {
+    SCREEN.load(Relaxed)
+}
+
+fn mode() -> usize {
+    MODE.load(Relaxed).min(MODE_COUNT - 1)
+}
+
+fn mode_name(mode: usize) -> &'static str {
+    if mode == MODE_VEHICLE {
+        "Vehicle"
+    } else {
+        "On foot"
+    }
+}
+
+/// The rows of one camera-mode page. Adding a per-mode value (a radial offset, say) means one more
+/// variant here and one more row in the page's list; the input and drawing loops do not change.
+fn camera_rows() -> Vec<CameraRow> {
+    let mut rows = vec![CameraRow::Mode];
+    if mode() == MODE_VEHICLE {
+        rows.extend([
+            CameraRow::VehicleDown,
+            CameraRow::VehicleUp,
+            CameraRow::VehicleFov,
+        ]);
+    } else {
+        rows.extend([CameraRow::FootDown, CameraRow::FootUp]);
+    }
+    rows.extend([
+        CameraRow::FovDelta,
+        CameraRow::ForwardDelta,
+        CameraRow::UpDelta,
+        CameraRow::Leniency,
+        CameraRow::Swing,
+    ]);
+    rows.push(CameraRow::Reset);
+    rows
+}
+
+fn rows() -> usize {
+    if screen_index() == 0 {
+        MAIN_ROWS
+    } else {
+        camera_rows().len()
+    }
+}
+
+/// Head-offset step for one Left/Right press.
+const HEAD_STEP: f32 = 0.02;
+/// FOV-multiplier step for one Left/Right press on a page's FOV delta.
+const FOV_DELTA_STEP: f32 = 0.05;
+/// Horizon-leniency step for one Left/Right press.
+const LENIENCY_STEP: f32 = 0.10;
+/// Shoulder-swing radius step for one Left/Right press.
+const SWING_STEP: f32 = 0.02;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
@@ -354,17 +459,137 @@ unsafe fn paint(hwnd: HWND) {
         right: WIDTH - EDGE,
         bottom: HEAD_H,
     };
-    d.text(head, At::Left, "First Person", TEXT, d.name);
+    let sub = screen_index() == 1;
+    d.text(
+        head,
+        At::Left,
+        if sub {
+            "First Person  /  Camera modes"
+        } else {
+            "First Person"
+        },
+        TEXT,
+        d.name,
+    );
     let key = crate::settings::key_name();
-    d.hint_right(WIDTH - EDGE, 12, &[key, "Esc"], "Close");
+    if sub {
+        d.hint_right(WIDTH - EDGE, 12, &["Backspace", key], "Back / Close");
+    } else {
+        d.hint_right(WIDTH - EDGE, 12, &[key, "Esc"], "Close");
+    }
 
-    let at = ROW.load(Relaxed).min(ROWS - 1);
-    let first_text = if first_person::on() { "ON" } else { "OFF" };
-    let rows = [
-        ("First person", first_text.to_string()),
-        ("Field of view", format!("x{:.2}", fov::scale())),
-        ("Camera dump", "write now".to_string()),
-    ];
+    let at = ROW.load(Relaxed).min(rows() - 1);
+    let rows: Vec<(String, String)> = if sub {
+        camera_rows()
+            .iter()
+            .map(|row| match row {
+                CameraRow::Mode => ("Mode".to_string(), mode_name(mode()).to_string()),
+                CameraRow::FootDown => (
+                    "Look down".to_string(),
+                    format!("{:.1} deg", crate::settings::look_foot_down()),
+                ),
+                CameraRow::FootUp => (
+                    "Look up".to_string(),
+                    format!("{:.1} deg", crate::settings::look_foot_up()),
+                ),
+                CameraRow::VehicleDown => (
+                    "Look down".to_string(),
+                    format!("{:.1} deg", crate::settings::look_vehicle_down()),
+                ),
+                CameraRow::VehicleUp => (
+                    "Look up".to_string(),
+                    format!("{:.1} deg", crate::settings::look_vehicle_up()),
+                ),
+                CameraRow::VehicleFov => (
+                    "FOV fallback".to_string(),
+                    format!("{:.0} deg", crate::settings::look_vehicle_fov()),
+                ),
+                CameraRow::FovDelta => {
+                    let vehicle = mode() == MODE_VEHICLE;
+                    let effective = (fov::scale() + crate::settings::fov_delta(vehicle))
+                        .clamp(fov::MIN_SCALE, fov::MAX_SCALE);
+                    (
+                        "FOV delta".to_string(),
+                        format!(
+                            "{:+.2} (x{effective:.2})",
+                            crate::settings::fov_delta(vehicle)
+                        ),
+                    )
+                }
+                CameraRow::ForwardDelta => {
+                    let vehicle = mode() == MODE_VEHICLE;
+                    (
+                        "Forward delta".to_string(),
+                        format!(
+                            "{:+.2} ({:.2} m)",
+                            crate::settings::head_forward_delta(vehicle),
+                            crate::settings::head_forward_for(vehicle)
+                        ),
+                    )
+                }
+                CameraRow::UpDelta => {
+                    let vehicle = mode() == MODE_VEHICLE;
+                    (
+                        "Up delta".to_string(),
+                        format!(
+                            "{:+.2} ({:.2} m)",
+                            crate::settings::head_up_delta(vehicle),
+                            crate::settings::head_up_for(vehicle)
+                        ),
+                    )
+                }
+                CameraRow::Leniency => {
+                    let vehicle = mode() == MODE_VEHICLE;
+                    (
+                        "Horizon leniency".to_string(),
+                        format!("{:.0}%", crate::settings::head_leniency(vehicle) * 100.0),
+                    )
+                }
+                CameraRow::Swing => {
+                    let vehicle = mode() == MODE_VEHICLE;
+                    (
+                        "Shoulder swing".to_string(),
+                        format!("{:.2} m", crate::settings::head_swing(vehicle)),
+                    )
+                }
+                CameraRow::Reset => ("Reset this mode".to_string(), String::new()),
+            })
+            .collect()
+    } else {
+        vec![
+            (
+                "First person".to_string(),
+                if first_person::on() { "ON" } else { "OFF" }.to_string(),
+            ),
+            ("Field of view".to_string(), format!("x{:.2}", fov::scale())),
+            (
+                "Head follow".to_string(),
+                if crate::settings::head_follow() {
+                    "ON".to_string()
+                } else {
+                    "OFF".to_string()
+                },
+            ),
+            (
+                "Head forward".to_string(),
+                format!("{:.2} m", crate::settings::head_forward()),
+            ),
+            (
+                "Head up".to_string(),
+                format!("{:.2} m", crate::settings::head_up()),
+            ),
+            ("Camera modes".to_string(), "open".to_string()),
+            (
+                "Head probe".to_string(),
+                if crate::settings::probe() {
+                    "ON".to_string()
+                } else {
+                    "OFF".to_string()
+                },
+            ),
+            ("Camera dump".to_string(), "write now".to_string()),
+        ]
+    };
     for (n, (name, value)) in rows.iter().enumerate() {
         let y = HEAD_H + 8 + n as i32 * ROW_H;
         let r = RECT {
@@ -397,32 +622,60 @@ unsafe fn paint(hwnd: HWND) {
     } else {
         "not widened yet".to_string()
     };
-    let lines = [
-        format!(
-            "mode {}   prev {}   override {}   request {}",
-            s.mode, s.prev, s.over, s.request
-        ),
-        format!(
-            "phase {}   want {}   first person {}",
-            s.phase,
-            if s.want { "on" } else { "off" },
-            if first_person::on() { "ON" } else { "OFF" }
-        ),
-        format!("component {component}"),
-        format!(
-            "final FOV {:.1} deg   raw {raw}   x{:.2}",
-            s.final_fov,
-            fov::scale()
-        ),
-        format!(
-            "FOV store {}   log first-person.log",
-            if fov::installed() { "hooked" } else { "off" }
-        ),
-        format!(
-            "{}: tap = view   hold = this menu",
-            crate::settings::key_name()
-        ),
-    ];
+    let lines: Vec<String> = if sub {
+        let vehicle = mode() == MODE_VEHICLE;
+        let (base_down, base_up, down, up) = crate::look::limits(vehicle);
+        let effective_fov = (fov::scale() + crate::settings::fov_delta(vehicle))
+            .clamp(fov::MIN_SCALE, fov::MAX_SCALE);
+        vec![
+            format!("page {}   raw FOV {raw}", mode_name(mode())),
+            format!("wanted down/up {down:.1}/{up:.1} deg (title {base_down:.1}/{base_up:.1})"),
+            format!(
+                "seat picks the page; FOV fallback {:.1} deg",
+                crate::settings::look_vehicle_fov()
+            ),
+            format!(
+                "FOV x{effective_fov:.2}   fwd {:.2}   up {:.2} m   leniency {:.0}%   swing {:.2} m",
+                crate::settings::head_forward_for(vehicle),
+                crate::settings::head_up_for(vehicle),
+                crate::settings::head_leniency(vehicle) * 100.0,
+                crate::settings::head_swing(vehicle)
+            ),
+            if crate::settings::head_follow() {
+                "Head offsets apply while Head follow is ON.".to_string()
+            } else {
+                "Head offsets need Head follow ON.".to_string()
+            },
+            "Backspace goes back; Esc closes the menu.".to_string(),
+        ]
+    } else {
+        vec![
+            format!(
+                "mode {}   prev {}   override {}   request {}",
+                s.mode, s.prev, s.over, s.request
+            ),
+            format!(
+                "phase {}   want {}   first person {}",
+                s.phase,
+                if s.want { "on" } else { "off" },
+                if first_person::on() { "ON" } else { "OFF" }
+            ),
+            format!("component {component}"),
+            format!(
+                "final FOV {:.1} deg   raw {raw}   x{:.2}",
+                s.final_fov,
+                fov::effective_scale()
+            ),
+            format!(
+                "FOV store {}   log first-person.log",
+                if fov::installed() { "hooked" } else { "off" }
+            ),
+            format!(
+                "{}: tap = view   hold = this menu",
+                crate::settings::key_name()
+            ),
+        ]
+    };
     for (n, line) in lines.iter().enumerate() {
         let y = diag.top + 10 + n as i32 * 20;
         d.text(
@@ -443,7 +696,12 @@ unsafe fn paint(hwnd: HWND) {
     let mut x = EDGE;
     x = d.hint(x, foot, &["\u{2191}", "\u{2193}"], "Move");
     x = d.hint(x, foot, &["\u{2190}", "\u{2192}"], "Change");
-    d.hint(x, foot, &["Enter"], "Do");
+    if sub {
+        x = d.hint(x, foot, &["PgUp", "PgDn"], "Mode");
+        d.hint(x, foot, &["Enter"], "Reset");
+    } else {
+        d.hint(x, foot, &["Enter"], "Do");
+    }
 
     unsafe {
         for f in [d.name, d.normal, d.small, d.mono] {
@@ -553,8 +811,10 @@ pub fn run() {
         crate::settings::key_name()
     ));
 
-    let vks = [VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE];
-    let mut before = [false; 6];
+    let vks = [
+        VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK, VK_PRIOR, VK_NEXT,
+    ];
+    let mut before = [false; 9];
     let mut shown = false;
     let mut dirty = true;
     let mut frame = 0u64;
@@ -569,7 +829,7 @@ pub fn run() {
         }
 
         let front = foreground_is_ours();
-        let mut pressed = [false; 6];
+        let mut pressed = [false; 9];
         for (i, vk) in vks.iter().enumerate() {
             let down = unsafe { GetAsyncKeyState(i32::from(*vk)) } as u16 & 0x8000 != 0;
             pressed[i] = front && down && !before[i];
@@ -577,17 +837,28 @@ pub fn run() {
         }
 
         if is_open() && front {
+            // Escape closes the whole menu from either screen; Backspace only goes back a level.
             if pressed[5] {
                 close();
                 dirty = true;
+            } else if screen_index() == 1 && pressed[6] {
+                SCREEN.store(0, Relaxed);
+                ROW.store(ROW_CAMERA, Relaxed);
+                crate::log("menu: camera modes closed (back to the main rows)");
+                dirty = true;
             }
-            let at = ROW.load(Relaxed).min(ROWS - 1);
+            if screen_index() == 1 && (pressed[7] || pressed[8]) {
+                switch_mode(if pressed[8] { 1 } else { MODE_COUNT - 1 });
+                dirty = true;
+            }
+            let count = rows();
+            let at = ROW.load(Relaxed).min(count - 1);
             if pressed[0] {
-                ROW.store((at + ROWS - 1) % ROWS, Relaxed);
+                ROW.store((at + count - 1) % count, Relaxed);
                 dirty = true;
             }
             if pressed[1] {
-                ROW.store((at + 1) % ROWS, Relaxed);
+                ROW.store((at + 1) % count, Relaxed);
                 dirty = true;
             }
             if pressed[2] {
@@ -602,7 +873,7 @@ pub fn run() {
         } else {
             // A key held while the menu closed is not taken as a fresh press later.
             if !is_open() {
-                before = [false; 6];
+                before = [false; 9];
             }
         }
 
@@ -639,9 +910,14 @@ pub fn run() {
 }
 
 fn change(direction: i32, dirty: &mut bool) {
-    match ROW.load(Relaxed).min(ROWS - 1) {
+    if screen_index() == 1 {
+        change_camera(direction);
+        *dirty = true;
+        return;
+    }
+    match ROW.load(Relaxed).min(MAIN_ROWS - 1) {
         ROW_FIRST => {
-            let on = if direction > 0 { true } else { false };
+            let on = direction > 0;
             first_person::set(on);
             crate::log(&format!(
                 "menu: first person {}",
@@ -655,6 +931,33 @@ fn change(direction: i32, dirty: &mut bool) {
                 "menu: FOV multiplier x{scale:.2} (first person only)"
             ));
         }
+        ROW_HEAD => {
+            let on = direction > 0;
+            crate::settings::save_head_follow(on);
+            crate::log(&format!(
+                "menu: head follow {} (forward {:.2} m, up {:.2} m)",
+                if on { "ON" } else { "OFF" },
+                crate::settings::head_forward(),
+                crate::settings::head_up()
+            ));
+        }
+        ROW_FORWARD => {
+            let value = crate::settings::add_head_forward(direction as f32 * HEAD_STEP);
+            crate::log(&format!("menu: head forward {value:.2} m"));
+        }
+        ROW_UP => {
+            let value = crate::settings::add_head_up(direction as f32 * HEAD_STEP);
+            crate::log(&format!("menu: head up {value:.2} m"));
+        }
+        ROW_CAMERA => {}
+        ROW_PROBE => {
+            let on = direction > 0;
+            crate::settings::save_probe(on);
+            crate::log(&format!(
+                "menu: head/camera probe {}",
+                if on { "ON" } else { "OFF" }
+            ));
+        }
         ROW_DUMP => {
             camera::dump_now();
             crate::log("menu: camera fields asked for");
@@ -665,7 +968,11 @@ fn change(direction: i32, dirty: &mut bool) {
 }
 
 fn enter(dirty: &mut bool) {
-    match ROW.load(Relaxed).min(ROWS - 1) {
+    if screen_index() == 1 {
+        enter_camera(dirty);
+        return;
+    }
+    match ROW.load(Relaxed).min(MAIN_ROWS - 1) {
         ROW_FIRST => {
             let on = first_person::toggle();
             crate::log(&format!(
@@ -678,11 +985,202 @@ fn enter(dirty: &mut bool) {
             crate::settings::save_fov(scale);
             crate::log(&format!("menu: FOV multiplier x{scale:.2} (reset)"));
         }
+        ROW_HEAD => {
+            let on = !crate::settings::head_follow();
+            crate::settings::save_head_follow(on);
+            crate::log(&format!(
+                "menu: head follow {} (forward {:.2} m, up {:.2} m)",
+                if on { "ON" } else { "OFF" },
+                crate::settings::head_forward(),
+                crate::settings::head_up()
+            ));
+        }
+        ROW_FORWARD => {
+            let value = crate::settings::reset_head_forward();
+            crate::log(&format!("menu: head forward reset to {value:.2} m"));
+        }
+        ROW_UP => {
+            let value = crate::settings::reset_head_up();
+            crate::log(&format!("menu: head up reset to {value:.2} m"));
+        }
+        ROW_CAMERA => {
+            SCREEN.store(1, Relaxed);
+            MODE.store(MODE_FOOT, Relaxed);
+            ROW.store(0, Relaxed);
+            crate::log("menu: camera modes opened on the on-foot page");
+        }
+        ROW_PROBE => {
+            let on = !crate::settings::probe();
+            crate::settings::save_probe(on);
+            crate::log(&format!(
+                "menu: head/camera probe {}",
+                if on { "ON" } else { "OFF" }
+            ));
+        }
         ROW_DUMP => {
             camera::dump_now();
             crate::log("menu: camera fields asked for");
         }
         _ => {}
+    }
+    *dirty = true;
+}
+
+/// Switches camera-mode page and puts the selection on its Mode row, like the morph screen's
+/// region change.
+fn switch_mode(delta: usize) {
+    let next = (mode() + delta) % MODE_COUNT;
+    MODE.store(next, Relaxed);
+    ROW.store(0, Relaxed);
+    crate::log(&format!("menu: camera modes page {}", mode_name(next)));
+}
+
+fn change_camera(direction: i32) {
+    let rows = camera_rows();
+    let row = rows[ROW.load(Relaxed).min(rows.len() - 1)];
+    let vehicle = mode() == MODE_VEHICLE;
+    let step = direction as f32 * crate::settings::LOOK_STEP;
+    match row {
+        CameraRow::Mode => switch_mode(if direction > 0 { 1 } else { MODE_COUNT - 1 }),
+        CameraRow::FootDown => {
+            let value = crate::settings::add_look_foot_down(step);
+            crate::log(&format!("menu: on foot look down {value:.1} deg"));
+        }
+        CameraRow::FootUp => {
+            let value = crate::settings::add_look_foot_up(step);
+            crate::log(&format!("menu: on foot look up {value:.1} deg"));
+        }
+        CameraRow::VehicleDown => {
+            let value = crate::settings::add_look_vehicle_down(step);
+            crate::log(&format!("menu: vehicle look down {value:.1} deg"));
+        }
+        CameraRow::VehicleUp => {
+            let value = crate::settings::add_look_vehicle_up(step);
+            crate::log(&format!("menu: vehicle look up {value:.1} deg"));
+        }
+        CameraRow::VehicleFov => {
+            let value = crate::settings::add_look_vehicle_fov(
+                direction as f32 * crate::settings::LOOK_FOV_STEP,
+            );
+            crate::log(&format!("menu: vehicle FOV fallback {value:.0} deg"));
+        }
+        CameraRow::FovDelta => {
+            let value = crate::settings::add_fov_delta(vehicle, direction as f32 * FOV_DELTA_STEP);
+            crate::log(&format!(
+                "menu: {} FOV delta {value:+.2} (x{:.2})",
+                mode_name(mode()),
+                (fov::scale() + value).clamp(fov::MIN_SCALE, fov::MAX_SCALE)
+            ));
+        }
+        CameraRow::ForwardDelta => {
+            let value =
+                crate::settings::add_head_forward_delta(vehicle, direction as f32 * HEAD_STEP);
+            crate::log(&format!(
+                "menu: {} forward delta {value:+.2} m ({:.2} m)",
+                mode_name(mode()),
+                crate::settings::head_forward_for(vehicle)
+            ));
+        }
+        CameraRow::UpDelta => {
+            let value = crate::settings::add_head_up_delta(vehicle, direction as f32 * HEAD_STEP);
+            crate::log(&format!(
+                "menu: {} up delta {value:+.2} m ({:.2} m)",
+                mode_name(mode()),
+                crate::settings::head_up_for(vehicle)
+            ));
+        }
+        CameraRow::Leniency => {
+            let value =
+                crate::settings::add_head_leniency(vehicle, direction as f32 * LENIENCY_STEP);
+            crate::log(&format!(
+                "menu: {} horizon leniency {:.0}%",
+                mode_name(mode()),
+                value * 100.0
+            ));
+        }
+        CameraRow::Swing => {
+            let value = crate::settings::add_head_swing(vehicle, direction as f32 * SWING_STEP);
+            crate::log(&format!(
+                "menu: {} shoulder swing {value:.2} m",
+                mode_name(mode())
+            ));
+        }
+        CameraRow::Reset => {}
+    }
+}
+
+fn enter_camera(dirty: &mut bool) {
+    let rows = camera_rows();
+    let row = rows[ROW.load(Relaxed).min(rows.len() - 1)];
+    match row {
+        CameraRow::Mode => switch_mode(1),
+        CameraRow::FootDown => {
+            let value = crate::settings::reset_look_foot_down();
+            crate::log(&format!("menu: on foot look down reset to {value:.1} deg"));
+        }
+        CameraRow::FootUp => {
+            let value = crate::settings::reset_look_foot_up();
+            crate::log(&format!("menu: on foot look up reset to {value:.1} deg"));
+        }
+        CameraRow::VehicleDown => {
+            let value = crate::settings::reset_look_vehicle_down();
+            crate::log(&format!("menu: vehicle look down reset to {value:.1} deg"));
+        }
+        CameraRow::VehicleUp => {
+            let value = crate::settings::reset_look_vehicle_up();
+            crate::log(&format!("menu: vehicle look up reset to {value:.1} deg"));
+        }
+        CameraRow::VehicleFov => {
+            let value = crate::settings::reset_look_vehicle_fov();
+            crate::log(&format!(
+                "menu: vehicle FOV fallback reset to {value:.0} deg"
+            ));
+        }
+        CameraRow::FovDelta => {
+            crate::settings::reset_fov_delta(mode() == MODE_VEHICLE);
+            crate::log(&format!("menu: {} FOV delta reset", mode_name(mode())));
+        }
+        CameraRow::ForwardDelta => {
+            crate::settings::reset_head_forward_delta(mode() == MODE_VEHICLE);
+            crate::log(&format!("menu: {} forward delta reset", mode_name(mode())));
+        }
+        CameraRow::UpDelta => {
+            crate::settings::reset_head_up_delta(mode() == MODE_VEHICLE);
+            crate::log(&format!("menu: {} up delta reset", mode_name(mode())));
+        }
+        CameraRow::Leniency => {
+            let value = crate::settings::reset_head_leniency(mode() == MODE_VEHICLE);
+            crate::log(&format!(
+                "menu: {} horizon leniency reset to {:.0}%",
+                mode_name(mode()),
+                value * 100.0
+            ));
+        }
+        CameraRow::Swing => {
+            let value = crate::settings::reset_head_swing(mode() == MODE_VEHICLE);
+            crate::log(&format!(
+                "menu: {} shoulder swing reset to {value:.2} m",
+                mode_name(mode())
+            ));
+        }
+        CameraRow::Reset => {
+            let vehicle = mode() == MODE_VEHICLE;
+            crate::settings::reset_mode_deltas(vehicle);
+            if vehicle {
+                let down = crate::settings::reset_look_vehicle_down();
+                let up = crate::settings::reset_look_vehicle_up();
+                let fov = crate::settings::reset_look_vehicle_fov();
+                crate::log(&format!(
+                    "menu: vehicle camera values reset (down {down:.1}, up {up:.1}, FOV fallback {fov:.0}, deltas 0)"
+                ));
+            } else {
+                let down = crate::settings::reset_look_foot_down();
+                let up = crate::settings::reset_look_foot_up();
+                crate::log(&format!(
+                    "menu: on foot camera values reset (down {down:.1}, up {up:.1}, deltas 0)"
+                ));
+            }
+        }
     }
     *dirty = true;
 }

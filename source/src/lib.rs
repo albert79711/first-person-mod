@@ -21,15 +21,21 @@
 mod camera;
 mod exports;
 mod first_person;
+mod follow;
 mod fov;
+mod frame;
+mod head;
 #[allow(dead_code)] // the other hook helpers are kept from the example for future work
 mod hook;
 mod iat;
 mod input;
+mod look;
 #[allow(dead_code)] // the other memory readers are kept from the example for future work
 mod mem;
 mod menu;
+mod scan;
 mod settings;
+mod vehicle;
 
 use std::ffi::c_void;
 use std::io::Write;
@@ -50,7 +56,7 @@ use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemDirec
 use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcess, GetCurrentProcessId};
 
-const VERSION: &str = "0.2.0";
+const VERSION: &str = "0.7.2";
 
 /// The title this is for: game_scarlett_master.exe of the Xbox version 1.0.2.1, by its PE header.
 const TITLE_MACHINE: u16 = 0x8664;
@@ -210,6 +216,10 @@ fn run(base: usize) -> ! {
     match fov::install(base) {
         Ok(line) => log(&line),
         Err(e) => log(&format!("FOV hook NOT installed: {e}")),
+    }
+    match frame::install(base) {
+        Ok(line) => log(&line),
+        Err(e) => log(&format!("camera frame position hook NOT installed: {e}")),
     }
     log(&iat::install());
     std::thread::spawn(menu::run);

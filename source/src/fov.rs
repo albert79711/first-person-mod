@@ -83,6 +83,12 @@ pub fn scale() -> f32 {
     f32::from_bits(SCALE.load(Relaxed))
 }
 
+/// The multiplier actually applied: the base `fov` plus this view's delta. Outside first person
+/// there is no view context, so the base alone is used.
+pub fn effective_scale() -> f32 {
+    (scale() + crate::settings::fov_delta_for(crate::look::context())).clamp(MIN_SCALE, MAX_SCALE)
+}
+
 /// The last angle the title really asked for, before widening; 0 until the first widening.
 pub fn raw_fov() -> f32 {
     f32::from_bits(RAW.load(Relaxed))
@@ -191,7 +197,7 @@ extern "C" fn filter(fov: f32, dst: usize) -> f32 {
     if dst != FINAL_FRAME.load(Relaxed) {
         return fov;
     }
-    let scale = scale();
+    let scale = effective_scale();
     if (scale - 1.0).abs() < 0.0001 || !(1.0..170.0).contains(&fov) {
         return fov;
     }

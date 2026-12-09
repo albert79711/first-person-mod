@@ -17,6 +17,9 @@ const VK_LEFT: i32 = 0x25;
 const VK_RIGHT: i32 = 0x27;
 const VK_RETURN: i32 = 0x0D;
 const VK_ESCAPE: i32 = 0x1B;
+const VK_BACK: i32 = 0x08;
+const VK_PRIOR: i32 = 0x21;
+const VK_NEXT: i32 = 0x22;
 
 fn is_mod_key(vk: i32) -> bool {
     if vk == i32::from(crate::settings::key()) {
@@ -26,7 +29,15 @@ fn is_mod_key(vk: i32) -> bool {
     crate::menu::is_open()
         && matches!(
             vk,
-            VK_UP | VK_DOWN | VK_LEFT | VK_RIGHT | VK_RETURN | VK_ESCAPE
+            VK_UP
+                | VK_DOWN
+                | VK_LEFT
+                | VK_RIGHT
+                | VK_RETURN
+                | VK_ESCAPE
+                | VK_BACK
+                | VK_PRIOR
+                | VK_NEXT
         )
 }
 
